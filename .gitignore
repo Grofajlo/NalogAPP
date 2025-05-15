@@ -1,0 +1,17 @@
+WEEKLY/
+Nalozi/
+ModifiedData.docx
+BOOK/*xlsx
+SQLnalog/
+TEST_MAIN.py
+short.py
+inicijalizacija.py
+test_isprava.py
+__pycache__/
+PERIOD/
+*.exe
+*.spec
+
+
+
+
