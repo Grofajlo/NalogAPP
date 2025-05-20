@@ -9,7 +9,10 @@ inicijalizacija.py
 test_isprava.py
 __pycache__/
 PERIOD/
+MONTHLY/
 *.exe
 *.spec
+*.xlsx
 Nove_isprave/
 isprava_test.docx
+

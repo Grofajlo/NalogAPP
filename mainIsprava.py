@@ -33,7 +33,7 @@ godina_entry = ttkb.Entry(root, width=15)
 godina_entry.insert(0, "2025")
 godina_entry.grid(row=1, column=0, padx=10, pady=10, sticky="w")
 
-
+oblasti = "PPA H DP GP Ex DetP"
 godina = godina_entry.get()
 
 br_isprave_entry = ttkb.Entry(root, width=15)
@@ -46,9 +46,14 @@ datum_label.grid(row=0, column=2, sticky="w", padx=10)
 datum_entry = ttkb.Entry(root, width=15)
 datum_entry.grid(row=1, column=2, padx=10, pady=10, sticky="w")
 
+oblast_label = ttkb.Label(root, text="Datum isprave", width=30)
+oblast_label.grid(row=0, column=3, sticky="w", padx=10)
+
+oblast_combo = ttkb.Combobox(root, width=15, values = oblasti)
+oblast_combo.grid(row=1, column=3, padx=10, pady=10, sticky="w")
 
 frame_klijent = ttkb.LabelFrame(root, text="PODACI O KLIJENTU")
-frame_klijent.grid(row=3, column=0, columnspan=3, sticky="w", padx=10, pady=20)
+frame_klijent.grid(row=3, column=0, columnspan=4, sticky="ew", padx=10, pady=20)
 
 klijent_label = ttkb.Label(frame_klijent, text="Naziv klijenta:", width=20)
 klijent_label.grid(row=0, column=0, sticky="w")
