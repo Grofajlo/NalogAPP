@@ -86,6 +86,10 @@ def shorten_activity(activity):
         return "GR"
     if "otkrivanje" in activity or "dojavu" in activity:
         return "DP"
+    if "detekciju" in activity or "eksplozivnih" and "Prvo" in activity:
+        return "Prvo Ex"
+    if "hidrantske" in activity or "hidrantskih" and "Prvo" in activity:
+        return "Prvo H"
     if "detekciju" in activity or "eksplozivnih" in activity:
         return "Ex"
     if "hidrantske" in activity or "hidrantskih" in activity:
@@ -189,27 +193,29 @@ def menu_3():
     lvl2_3root.title("IZVEŠTAJ ZA PERIOD")
     frame4 = ttkb.LabelFrame(lvl2_3root, bootstyle=SUCCESS)
     frame4.grid(row=0, column=0, padx=3, pady=3, sticky="news")  
-    # etikete
+    # labels 
     od_label = ttkb.Label(frame4, text="DATUM OD", bootstyle=SUCCESS, width=15)
-    od_label.grid(row=1,column=0, sticky="w", pady=3, padx=3)
+    od_label.grid(row=2,column=0, sticky="w", pady=3, padx=3)
     do_label = ttkb.Label(frame4, text="DATUM DO", bootstyle=SUCCESS, width=15)
-    do_label.grid(row=2, column=0, sticky="w", pady=3, padx=3)
+    do_label.grid(row=3, column=0, sticky="w", pady=3, padx=3)
     sek_label = ttkb.Label(frame4, text="SEKTOR:", bootstyle="success", width=15)
     sek_label.grid(row=0, column=0, sticky="w", pady=3, padx=3)
-    # deo za unos
+    aprox_klijent_label = ttkb.Label(frame4, text="KLIJENT", bootstyle="success", width=15)
+    aprox_klijent_label.grid(row=1,column=0, sticky="w", pady=3, padx=3)
+    # Entry
     start_date = ttkb.DateEntry(frame4, width=15, bootstyle="success", dateformat="%d.%m.%Y")
-    start_date.grid(row=1, column=1, padx=8, pady=3, sticky="w")
+    start_date.grid(row=2, column=1, padx=8, pady=3, sticky="w")
     end_date = ttkb.DateEntry(frame4, width=15, bootstyle="success", dateformat="%d.%m.%Y")
-    end_date.grid(row=2, column=1, padx=8, pady=3, sticky="w")
+    end_date.grid(row=3, column=1, padx=8, pady=3, sticky="w")
     sek_entry = ttkb.Combobox(frame4, width=15, bootstyle="success", values=["KT", "SPI", "SV"])
     sek_entry.grid(row=0, column=1, sticky="w", pady=3, padx=8)
-    aprox_klijent = ttkb.Entry(frame4, width=15, bootstyle="success")
-    aprox_klijent.grid(row=0, column=2, padx=8, pady=3, sticky="w")
-    # dugmići
+    aprox_klijent = ttkb.Entry(frame4, width=19, bootstyle="success")
+    aprox_klijent.grid(row=1, column=1, padx=8, pady=3, sticky="w")
+    # buttons
     kreiraj = ttkb.Button(frame4, text="KREIRAJ IZVEŠTAJ", width=15, bootstyle=SUCCESS, command=sta_je_radjeno)    
-    kreiraj.grid(row=3, column=0, pady=15, padx=4)
+    kreiraj.grid(row=4, column=0, pady=15, padx=4)
     izađi = ttkb.Button(frame4, text="IZAĐI", width=15, bootstyle=SUCCESS, command=close_toplevel_tree)
-    izađi.grid(row=3, column=1, pady=15, padx=4)
+    izađi.grid(row=4, column=1, pady=15, padx=4)
 
 #  meni za mesečni izveštaj
 def menu_2():
@@ -234,6 +240,7 @@ def menu_2():
 def sta_je_radjeno():
     
     # Get the dates from the DateEntry widgets
+    
     od = start_date.entry.get()
     do = end_date.entry.get()
     sektor = sek_entry.get()
@@ -251,11 +258,10 @@ def sta_je_radjeno():
     print(f"Date Issued: {od}, Deadline: {do}")
     print(f"Sektor: {sektor}, Klijent filter: {klijent_filter}")
     
-    # Connect to the SQLite3 database
     conn = sq.connect("Evidencija.db")
     
     # List of tables to check
-    tables = ["Evidencija2024", "Evidencija2025"]
+    tables = [f"Evidencija{current_Y-1}", f"Evidencija{current_Y}"]
     all_data = []
     
     for table_name in tables:
@@ -536,7 +542,6 @@ def create_word_nalog(data, headers, br_naloga):
         ("NALOG IZDALI: ", t2 + "\n(K - 1; K - 2; K - 4, K - 6) - (K - 3; K - 5; K - 6; K - 7)" if t1 == "KT" else t2),
         ("DATUM IZDAVANJA / ROK: ", f"{t3} - {t4}")
     ]
-
 
     for label, value in info_paragraphs:
         p = cell_left.add_paragraph()

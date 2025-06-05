@@ -962,7 +962,7 @@ def lb2():
     task_entry.insert(0, lb2)
 
 def lb3():
-    lb3 = "Pregled i ispitivanje statičkog elektriciteta"
+    lb3 = "Merenje statičkog elektriciteta i otpora uzemljenja"
     task_entry.delete(0, END)
     task_entry.insert(0, lb3)
 
