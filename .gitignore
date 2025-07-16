@@ -1,7 +1,7 @@
 WEEKLY/
 Nalozi/
 ModifiedData.docx
-BOOK/*xlsx
+BOOK/*.xlsx
 SQLnalog/
 
 short.py
@@ -9,10 +9,14 @@ inicijalizacija.py
 test_isprava.py
 __pycache__/
 PERIOD/
-MONTHLY/*xlsx
+MONTHLY/*.xlsx
+MONTHLY/*.db
 *.exe
 *.spec
 *.xlsx
 Nove_isprave/
 isprava_test.docx
+testai.py
+evINTOsql.py
+
 

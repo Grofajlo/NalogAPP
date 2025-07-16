@@ -59,41 +59,47 @@ pun_naziv_var = StringVar()
 
 con.close()
 
-# used for making more readable reports
 db_name = "Evidencija.db"
 
+# ovde treba da se uzme u obzir da li je prvo/kontrlono ili periodično
 activity_map = {
-    "kontrolisanje mobilnih uređaja za gašenje požara" or "Kontrolisanje mobilnih uređaja za gašenje požara": "PPA",
-    "kontrolisanje instalacija hidrantske mreže za gašenje požara" or "Kontrolisanje instalacija hidrantske mreže za gašenje požara": "H",
-    "kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara" or "Kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "DP",
+    "Periodično kontrolisanje mobilnih uređaja za gašenje požara" or "Periodično Kontrolisanje mobilnih uređaja za gašenje požara": "PPA",
+    "Kontrolno kontrolisanje mobilnih uređaja za gašenje požara" or "Kontrolno Kontrolisanje mobilnih uređaja za gašenje požara": "Kontrolno PPA",
+    "Periodično kontrolisanje instalacija hidrantske mreže za gašenje požara" or "Periodično Kontrolisanje instalacija hidrantske mreže za gašenje požara": "H",
+    "Prvo kontrolisanje instalacija hidrantske mreže za gašenje požara" or "Prvo Kontrolisanje instalacija hidrantske mreže za gašenje požara": "Prvo H",
+    "Periodično kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara" or "Periodično Kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "DP",
+    "Prvo kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara" or "Prvo Kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "Prvo DP",
     "Kontrolisanje PP rasvete": "PPR",
-    "kontrolisanje instalacija i uređaja za gašenje požara" or "Kontrolisanje instalacija i uređaja za gašenje požara": "GP",
-    "kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova" or "Kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "DETEKCIJA",
-    "kontrolisanje instalacija za odvođenje dima i toplote" or "Kontrolisanje instalacija za odvođenje dima i toplote": "DIM",
-    "kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije" or "Kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Ex",
+    "Periodično kontrolisanje instalacija i uređaja za gašenje požara" or "Periodično Kontrolisanje instalacija i uređaja za gašenje požara": "GP",
+    "Prvo kontrolisanje instalacija i uređaja za gašenje požara" or "Prvo Kontrolisanje instalacija i uređaja za gašenje požara": "Prvo GP",
+    "Periodično kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova" or "Periodično Kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "DETEKCIJA",
+    "Prvo kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova" or "Prvo Kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "Prvo DETEKCIJA",
+    "Periodično kontrolisanje instalacija za odvođenje dima i toplote" or "Periodično Kontrolisanje instalacija za odvođenje dima i toplote": "DIM",
+    "Periodično kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije" or "Periodično Kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Prvo Ex",
+    "Prvo kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije" or "Prvo Kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Prvo Ex",
     "Pregled i ispitivanje električnih instalacija": "EL"
 }
-
+# ovde treba da se napravi razlika između MKL i OSV i  samo MKL (16.7.2025 nije još sređeno)
 def shorten_activity(activity):
     for key, value in activity_map.items():
         if key in activity:
             return value
-    if "mikroklime" in activity or "mikroklima" in activity:
-        return "MKL"
-    if "osvetljenost" in activity or "osvetljenosti" in activity:
+    if "Ispitivanje mikroklime u letnjem periodu i osvetljenosti" == activity:
+        return "MKL L i OSV"
+    if "Ispitivanje mikroklime u letnjem periodu" == activity or "Ispitivanje mikroklime u letnjem periodu " == activity:
+        return "MKL L"
+    if "Ispitivanje osvetljenosti" == activity:
         return "OSV"
+    if "Ispitivanje mikroklime u letnjem periodu, osvetljenosti i buke" == activity or "Ispitivanje mikroklime u zimskom periodu, osvetljenosti i buke" == activity:
+        return "URS"
+    if "Ispitivanje mikroklime u zimskom periodu i osvetljenosti" == activity:
+        return "MKL Z i OSV"
+    if "Ispitivanje mikroklime u zimskom periodu" == activity or "Ispitivanje mikroklime u zimskom periodu " == activity:
+        return "MKL Z"
+    if "Merenje i ispitivanje uslova radne sredine" == activity:
+        return "URS"
     if "gromobranskih" in activity or "gromobrani" in activity:
         return "GR"
-    if "otkrivanje" in activity or "dojavu" in activity:
-        return "DP"
-    if "detekciju" in activity or "eksplozivnih" and "Prvo" in activity:
-        return "Prvo Ex"
-    if "hidrantske" in activity or "hidrantskih" and "Prvo" in activity:
-        return "Prvo H"
-    if "detekciju" in activity or "eksplozivnih" in activity:
-        return "Ex"
-    if "hidrantske" in activity or "hidrantskih" in activity:
-        return "H"
     return activity  # If no match, keep original value
 
 # pravi izveštaj za mesec (opciono filtrira zadati mesec po zadatoj aktivnosti)
@@ -143,7 +149,7 @@ def on_button_click():
     activity_text = search_activity_Entry.get()
     report_v_two(selected_month, activity_text)
 
-def menu_5(): #ovo će biti za dugme x (menjaće lokacije snimanja izveštaja i naloga)
+def menu_5(): 
     global lvl2_5root, nalog_opseg
     lvl2_5root = ttkb.Toplevel()
     lvl2_5root.title("ŠTAMPANJE NALOGA")
@@ -185,7 +191,6 @@ def menu_4():
     nalog_opseg.bind("<Return>", lambda event: on_submit())
     exit4_btn = ttkb.Button(frame4, text="ZATVORI", bootstyle=SUCCESS, width=15, command=close_toplevel_four)
     exit4_btn.grid(row=1, column=1, padx=5, pady=15)
-    
 # meni za sortiranje aktivnosti po lokacijama klijenta za izabrani period
 def menu_3():
     global  lvl2_3root, start_date, end_date, sek_entry, aprox_klijent
@@ -216,7 +221,6 @@ def menu_3():
     kreiraj.grid(row=4, column=0, pady=15, padx=4)
     izađi = ttkb.Button(frame4, text="IZAĐI", width=15, bootstyle=SUCCESS, command=close_toplevel_tree)
     izađi.grid(row=4, column=1, pady=15, padx=4)
-
 #  meni za mesečni izveštaj
 def menu_2():
     global mesec_combo, lvl2root, search_activity_Entry
@@ -423,7 +427,6 @@ def unesi():
     rowid_entry.delete(0, "end")
     rowid_entry.insert(0, maxid+1)
     conn.close()
-
 # popunjava izdavaoce naloga u odnosu na izabrani sektor
 def sektor_changed(event):
    
@@ -488,8 +491,7 @@ def set_repeat_table_header(row):
             tr = row._element  # Get the row's XML element
             tbl_header = OxmlElement('w:tblHeader')  # Create the repeat header XML element
             tr.get_or_add_trPr().append(tbl_header)
-
-## Function to create a Word document with the fetched data
+# Function to create a Word document with the fetched data
 def create_word_nalog(data, headers, br_naloga):
     global t1  # 't1' is the 'sektor' column value
     for item in data:
@@ -638,7 +640,6 @@ def create_word_nalog(data, headers, br_naloga):
 
     doc.save(full_path)
     messagebox.showinfo("ČUVANJE", f"Dokument '{doc_filename}' je uspešno kreiran.")
-
 # handles creation of Nalog
 def on_submit():
     input_value = nalog_opseg.get().strip()  # Get the input value and strip spaces
@@ -805,7 +806,7 @@ def edit():
 
 def edit2():
     selected1 = drvo.focus()
-    values1 = (entry_klijent.get(), entry_ponuda.get(),  entry_kontakt.get(), entry_mesto.get(), entry_adresa.get(), entry_pun_naziv.get())
+    values1 = (entry_klijent.get(), entry_ponuda.get(),  entry_kontakt.get(), entry_mesto.get(), entry_adresa.get(), entry_pun_naziv.get(), identry.get())
     drvo.item(selected1, values=values1)
     
     # Update the database
@@ -817,16 +818,18 @@ def edit2():
         adresa = :adresa,
         "BROJ PONUDE / UGOVORA" = :ponuda,
         kontakt = :kontakt,
-        "PUN NAZIV" = :punnaziv
+        "PUN NAZIV" = :punnaziv,
+        "IDrow" = :IDrow      
         
-        WHERE firma = :firma""",
+        WHERE IDrow = :IDrow""",
             {
             "firma" : entry_klijent.get(),
             "mesto" : entry_mesto.get(),
 	        "adresa" : entry_adresa.get(),
 	        "ponuda" : entry_ponuda.get(),
 	        "kontakt" : entry_kontakt.get(),
-	        "punnaziv" : entry_pun_naziv.get()
+	        "punnaziv" : entry_pun_naziv.get(),
+            "IDrow" : identry.get()
 
             })
     
