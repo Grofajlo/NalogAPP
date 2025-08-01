@@ -3,20 +3,23 @@ Nalozi/
 ModifiedData.docx
 BOOK/*.xlsx
 SQLnalog/
-
+MONTHLY/
+MONTHLY/*.xlsx
+MONTHLY/*.db
+__pycache__/
+PERIOD/
+Nove_isprave/
 short.py
 inicijalizacija.py
 test_isprava.py
-__pycache__/
-PERIOD/
-MONTHLY/*.xlsx
-MONTHLY/*.db
+PlanMaker.py
 *.exe
 *.spec
 *.xlsx
-Nove_isprave/
 isprava_test.docx
 testai.py
 evINTOsql.py
+testai.py
+mainIsprava.py
 
 
