@@ -19,8 +19,6 @@ from docx.oxml import OxmlElement
 from docx.shared import RGBColor
 from datetime import date
 
-
-
 current_Y = date.today().year
 
 con = sq.connect("Evidencija.db")
@@ -1208,6 +1206,11 @@ def lb3():
     task_entry.delete(0, END)
     task_entry.insert(0, lb3)
 
+def lb4():
+    lb4 = "Ispitivanje uslova radne sredine"
+    task_entry.delete(0, END)
+    task_entry.insert(0, lb4)
+
 def new_client():
     global entry_klijent, lvl2_2root, entry_adresa, entry_kontakt, entry_mesto, entry_ponuda, entry_pun_naziv, drvo, identry
     lvl2_2root = ttkb.Toplevel()
@@ -1436,7 +1439,7 @@ task_No_entry =ttkb.Entry(task_frame, width=20, style="light")
 task_No_entry.grid(row=1, column=0, padx=5,pady=5, columnspan=2, sticky="w")
 rowid_entry =ttkb.Entry(task_frame, width=5, style="light")
 rowid_entry.grid(row=1, column=1, sticky="e")
-c.execute("SELECT MAX(rowid) FROM Evidencija2025")
+c.execute(f"SELECT MAX(rowid) FROM Evidencija{current_Y}")
 maxid = c.fetchone()[0]
 
 if maxid == 0 or maxnalog is None or maxid is None:
@@ -1451,7 +1454,7 @@ note_entry.grid(row=5,column=0, padx=5,pady=5, columnspan=2, sticky="w")
 set_id_btn =ttkb.Button(task_frame, text="RESET", width=5, style="light", command=newid)
 set_id_btn.grid(row=1, column=2)
 
-#all btns in btn frame
+    # all btns in btn frame
 fill_btn =ttkb.Button(btns1_frame, text="UNESI NALOG", width=20, style="solid toolbutton", command=unesi)
 fill_btn.grid(row=0, column=0, padx=20, pady=5, sticky="w")
 reset_btn =ttkb.Button(btns1_frame, text="NOV NALOG", width=20, style="solid toolbutton", command=reset)
@@ -1473,7 +1476,7 @@ nalog_u_doc.grid(row=0, column=3, padx=20, pady=5, sticky="we")
 seticuse2_btn =ttkb.Button(btns2_frame, text="SAČUVAJ LOKACIJU", width=20, style="solid toolbutton", state="disabled")
 seticuse2_btn.grid(row=1, column=0, padx=20, pady=5, sticky="we")
 
-    #in kt frame
+    # in kt frame
 KT1 =ttkb.Button(kt_tasks_frame, text="K - 1", width=5, style="solid toolbutton", command=k1).grid(row=0, column=0, padx=8, pady=8)
 KT2 =ttkb.Button(kt_tasks_frame, text="K - 2", width=5, style="solid toolbutton", command=k2).grid(row=0, column=1, padx=8, pady=8)
 KT3 =ttkb.Button(kt_tasks_frame, text="K - 3", width=5, style="solid toolbutton", command=k3).grid(row=0, column=2, padx=8, pady=8)
@@ -1484,7 +1487,7 @@ KT7 =ttkb.Button(kt_tasks_frame, text="K - 7", width=5, style="solid toolbutton"
 KT8 =ttkb.Button(kt_tasks_frame, text="K - 8", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=1, padx=8, pady=8)
 KT9 =ttkb.Button(kt_tasks_frame, text="K - 9", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=2, padx=8, pady=8)
 
-    #in SPI frame
+    # in SPI frame
 SPI1 =ttkb.Button(spi_tasks_frame, text="SPI - 1", width=6, style="solid toolbutton", command=im1).grid(row=0, column=0, padx=8, pady=8)
 SPI2 =ttkb.Button(spi_tasks_frame, text="SPI - 2", width=6, style="solid toolbutton", command=im2).grid(row=0, column=1, padx=8, pady=8)
 SPI3 =ttkb.Button(spi_tasks_frame, text="SPI - 3", width=6, style="solid toolbutton", command=im3).grid(row=0, column=2, padx=8, pady=8)
@@ -1499,14 +1502,14 @@ SPI6 =ttkb.Button(spi_tasks_frame, text="SPI - 9", width=6, style="solid toolbut
 LB1 =ttkb.Button(lb_tasks_frame, text="LB - 1", width=5, style="solid toolbutton", command=lb1).grid(row=0, column=0, padx=8, pady=8)
 LB2 =ttkb.Button(lb_tasks_frame, text="LB - 2", width=5, style="solid toolbutton", command=lb2).grid(row=0, column=1, padx=8, pady=8)
 LB3 =ttkb.Button(lb_tasks_frame, text="LB - 3", width=5, style="solid toolbutton", command=lb3).grid(row=0, column=2, padx=8, pady=8)
-LB4 =ttkb.Button(lb_tasks_frame, text="LB - 4", width=5, style="solid toolbutton", state="disabled").grid(row=1, column=0, padx=8, pady=8)
+LB4 =ttkb.Button(lb_tasks_frame, text="LB - 4", width=5, style="solid toolbutton", command=lb4).grid(row=1, column=0, padx=8, pady=8)
 LB5 =ttkb.Button(lb_tasks_frame, text="LB - 5", width=5, style="solid toolbutton", state="disabled").grid(row=1, column=1, padx=8, pady=8)
 LB6 =ttkb.Button(lb_tasks_frame, text="LB - 6", width=5, style="solid toolbutton", state="disabled").grid(row=1, column=2, padx=8, pady=8)
 LB7 =ttkb.Button(lb_tasks_frame, text="LB - 7", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=0, padx=8, pady=8)
 LB8 =ttkb.Button(lb_tasks_frame, text="LB - 8", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=1, padx=8, pady=8)
 LB9 =ttkb.Button(lb_tasks_frame, text="LB - 9", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=2, padx=8, pady=8)
     
-    #in tree frame
+    # in tree frame
 scroll = ttkb.Scrollbar(tree_frame, orient="vertical", style="success")
 scroll.pack(side=RIGHT, fill=Y)
 scrollx = ttkb.Scrollbar(tree_frame, orient="horizontal", style="success")
