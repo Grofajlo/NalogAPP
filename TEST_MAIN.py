@@ -422,14 +422,12 @@ def menu_2():
     exitlvl2_btn.grid(row=4, column=1, padx=10, pady=10, sticky="news")
 # pravi izveštaj za period (poseban excel u kojem su sve adrese i šta je na tim adresama rađeno)
 def sta_je_radjeno():
-    
     # Get the dates from the DateEntry widgets
-    
     od = start_date.entry.get()
     do = end_date.entry.get()
     sektor = sek_entry.get()
     klijent_filter = aprox_klijent.get()  # New client filter field
-    
+
     # Parse the dates into a format SQLite can understand (YYYY-MM-DD)
     try:
         od = parser.parse(od, dayfirst=True).strftime("%Y-%m-%d")
@@ -437,48 +435,73 @@ def sta_je_radjeno():
     except ValueError:
         print("Invalid date format")
         return
-    
+
     # Debug output to check date parsing
     print(f"Date Issued: {od}, Deadline: {do}")
     print(f"Sektor: {sektor}, Klijent filter: {klijent_filter}")
-    
+
     conn = sq.connect("Evidencija.db")
-    
+
     # List of tables to check
     tables = [f"Evidencija{current_Y-1}", f"Evidencija{current_Y}"]
     all_data = []
-    
+
     for table_name in tables:
         try:
-            
             # Define the SQL query with reformatting of rok and client filtering
-            if klijent_filter and klijent_filter.strip():
-                # Query with client filtering (approximate match using LIKE and wildcards)
-                query = f"""
-                SELECT klijent, mesto, adresa, aktivnost, rok
-                FROM {table_name}
-                WHERE
-                    date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
-                    AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                    AND sektor = ?
-                    AND klijent LIKE ?
-                """
-                params = [od, do, sektor, f"%{klijent_filter}%"]
+            # Check if sektor is empty or not specified
+            if sektor and sektor.strip():
+                # Original behavior - filter by specific sector
+                if klijent_filter and klijent_filter.strip():
+                    # Query with client filtering (approximate match using LIKE and wildcards)
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        AND sektor = ?
+                        AND klijent LIKE ?
+                    """
+                    params = [od, do, sektor, f"%{klijent_filter}%"]
+                else:
+                    # Original query without client filtering
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        AND sektor = ?
+                    """
+                    params = [od, do, sektor]
             else:
-                # Original query without client filtering
-                query = f"""
-                SELECT klijent, mesto, adresa, aktivnost, rok
-                FROM {table_name}
-                WHERE
-                    date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
-                    AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                    AND sektor = ?
-                """
-                params = [od, do, sektor]
-            
+                # New behavior - get all sectors
+                if klijent_filter and klijent_filter.strip():
+                    # Query with client filtering for all sectors
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        AND klijent LIKE ?
+                    """
+                    params = [od, do, f"%{klijent_filter}%"]
+                else:
+                    # Query for all sectors without client filtering
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                    """
+                    params = [od, do]
+
             # Execute the query with the parameters
             data = pd.read_sql_query(query, conn, params=params)
-            
+
             if not data.empty:
                 # Add a column to identify which table the data came from
                 data['source_table'] = table_name
@@ -486,11 +509,11 @@ def sta_je_radjeno():
                 print(f"Data found in {table_name}: {len(data)} rows")
             else:
                 print(f"No data found in {table_name} for the given criteria.")
-            
+
         except Exception as e:
             print(f"Error accessing table {table_name}: {str(e)}")
             continue
-    
+
     # Combine all data from both tables
     if all_data:
         combined_data = pd.concat(all_data, ignore_index=True)
@@ -499,39 +522,41 @@ def sta_je_radjeno():
         print("No data found in any table for the given criteria.")
         conn.close()
         return
-    
+
     # Remove the source_table column as it's not needed in the final output
     final_combined_data = combined_data.drop('source_table', axis=1)
-    
+
     # Close the database connection
     conn.close()
-    
+
     # Ensure the date format is consistent in the DataFrame
     final_combined_data['rok'] = pd.to_datetime(final_combined_data['rok'], format="%d.%m.%Y", dayfirst=True)
     final_combined_data['rok'] = final_combined_data['rok'].dt.strftime("%d.%m.%Y")
     final_combined_data['aktivnost'] = final_combined_data['aktivnost'].apply(shorten_activity)
-    
-    # Create a pivot table to group activities by 'klijent', 'mesto', and 'adresa'
-    final_combined_data['ActivityNum'] = final_combined_data.groupby(['rok', 'klijent', 'mesto', 'adresa']).cumcount() + 1
-    pivot_data = final_combined_data.pivot(index=['rok', 'klijent', 'mesto', 'adresa'], columns='ActivityNum', values='aktivnost')
-    
+
+    # Create a pivot table to group activities by 'rok', 'klijent', 'mesto', 'adresa', and 'sektor'
+    final_combined_data['ActivityNum'] = final_combined_data.groupby(['rok', 'klijent', 'mesto', 'adresa', 'sektor']).cumcount() + 1
+    pivot_data = final_combined_data.pivot(index=['rok', 'klijent', 'mesto', 'adresa', 'sektor'], columns='ActivityNum', values='aktivnost')
+
     # Rename the columns to reflect aktivnost1, aktivnost2, ...
     pivot_data.columns = [f"aktivnost{i}" for i in pivot_data.columns]
-    
-    # Reset the index to get 'klijent', 'mesto', and 'adresa' as columns
+
+    # Reset the index to get all columns back
     final_data = pivot_data.reset_index()
-    
+
     # Save the data to an Excel file
     folder_path1 = r"PERIOD"
-    
-    # Create filename with client filter info if used
+
+    # Create filename with appropriate sector and client filter info
+    sector_part = f"_{sektor}" if sektor and sektor.strip() else "_svi_sektori"
     client_part = f"_klijent_{klijent_filter}" if klijent_filter and klijent_filter.strip() else ""
-    report_filename = f'{folder_path1}\\izveštaj za period od {parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}_{sektor}{client_part}.xlsx'
-    
+    report_filename = f'{folder_path1}\\izveštaj za period od {parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}{sector_part}{client_part}.xlsx'
+
     final_data.to_excel(report_filename, index=False)
-    
+
     # Show success message
-    success_message = f"izveštaj za period od {parser.parse(od).strftime('%d.%m.%Y')} do {parser.parse(do).strftime('%d.%m.%Y')}_{sektor}{client_part}.xlsx je uspešno formiran"
+    sector_message = f"sektor {sektor}" if sektor and sektor.strip() else "svi sektori"
+    success_message = f"izveštaj za period od {parser.parse(od).strftime('%d.%m.%Y')} do {parser.parse(do).strftime('%d.%m.%Y')} za {sector_message}{client_part}.xlsx je uspešno formiran"
     messagebox.showinfo(title="OBAVEŠTENJE", message=success_message)
 
 def fetch_imena():
