@@ -14,12 +14,14 @@ from docx.shared import Pt, Cm
 from docx.enum.section import WD_ORIENTATION
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
-from docx.oxml.ns import qn  # for accessing XML elements in docx
+from docx.oxml.ns import qn
 from docx.oxml import OxmlElement 
 from docx.shared import RGBColor
 from datetime import date
 
-#STABILNA VERZIJA APLIKACIJE ZA IZDAVANJE NALOGA
+# 0.4 verzija koja radi
+
+
 
 current_Y = date.today().year
 
@@ -28,7 +30,8 @@ boja = RGBColor(79, 129, 189)
 headers = f'''CREATE TABLE IF NOT EXISTS Evidencija{current_Y}
                    (br_naloga INT, sektor TEXT, nalog_izdao TEXT, vođa_tima TEXT, 
                     član_1 TEXT, član_2 TEXT, član_3 TEXT, član_4 TEXT, 
-                    klijent TEXT, mesto TEXT, adresa TEXT, aktivnost TEXT, datum_izdavanja DATE, rok DATE, kontakt_osoba TEXT, broj_dokumenta TEXT, invoice TEXT, napomena TEXT, rowid INT)
+                    klijent TEXT, mesto TEXT, adresa TEXT, aktivnost TEXT, datum_izdavanja DATE, rok DATE, kontakt_osoba TEXT, 
+                    broj_dokumenta TEXT, invoice TEXT, napomena TEXT, rowid INT, verifikovano_dana DATE)
                   '''
 con.execute(headers)
 
@@ -56,43 +59,235 @@ kontakt_var = StringVar()
 mesto_var = StringVar()
 adresa_var = StringVar()
 pun_naziv_var = StringVar()
-
+date_verified_var = StringVar(value="off")
 con.close()
 
-# used for making more readable reports
 db_name = "Evidencija.db"
 
-activity_map = {
-    "kontrolisanje mobilnih uređaja za gašenje požara" or "Kontrolisanje mobilnih uređaja za gašenje požara": "PPA",
-    "kontrolisanje instalacija hidrantske mreže za gašenje požara" or "Kontrolisanje instalacija hidrantske mreže za gašenje požara": "H",
-    "kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara" or "Kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "DP",
-    "Kontrolisanje PP rasvete": "PPR",
-    "kontrolisanje instalacija i uređaja za gašenje požara" or "Kontrolisanje instalacija i uređaja za gašenje požara": "GP",
-    "kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova" or "Kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "DETEKCIJA",
-    "kontrolisanje instalacija za odvođenje dima i toplote" or "Kontrolisanje instalacija za odvođenje dima i toplote": "DIM",
-    "kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije" or "Kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Ex",
-    "Pregled i ispitivanje električnih instalacija": "EL"
-}
+# ovde treba da se uzme u obzir da li je prvo/kontrlono ili periodično
+class ActivityMapper:
+    """
+    A flexible mapper for Serbian fire safety activity names to abbreviated codes.
+    Designed for easy expansion and maintenance.
+    """
+    
+    def __init__(self):
+        # Base activity mappings - add new activities here
+        self.base_mappings = {
+            # Fire extinguisher inspections
+            "Periodično kontrolisanje mobilnih uređaja za gašenje požara": "PPA",
+            "Periodično Kontrolisanje mobilnih uređaja za gašenje požara": "PPA",
+            "Periodična kontrola mobilnih uređaja za gašenje požara": "PPA",
+            "Kontrolno kontrolisanje mobilnih uređaja za gašenje požara": "Kontrolno PPA",
+            
+            # Hydrant network inspections
+            "Periodično kontrolisanje instalacija hidrantske mreže za gašenje požara": "H",
+            "Prvo kontrolisanje instalacija hidrantske mreže za gašenje požara": "Prvo H",
+            "Periodična kontrola instalacija hidrantske mreže": "H",
+            "Periodično Kontrolisanje instalacija hidrantske mreže za gašenje požara": "H",
+            "Prvo Kontrolisanje instalacija hidrantske mreže za gašenje požara": "Prvo H",
+            
+            # Fire detection and alarm systems
+            "Periodično kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "DP",
+            "Periodično Kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "DP",
+            "Prvo kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "Prvo DP",
+            "Prvo Kontrolisanje instalacija i uređaja za automatsko otkrivanje i dojavu požara": "Prvo DP",
+            
+            # Emergency lighting
+            "Kontrolisanje PP rasvete": "PPR",
+            
+            # Fire suppression systems
+            "Periodično kontrolisanje instalacija i uređaja za gašenje požara": "GP",
+            "Periodično Kontrolisanje instalacija i uređaja za gašenje požara": "GP",
+            "Prvo kontrolisanje instalacija i uređaja za gašenje požara": "Prvo GP",
+            "Prvo Kontrolisanje instalacija i uređaja za gašenje požara": "Prvo GP",
+            
+            # Gas detection systems
+            "Periodično kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "DETEKCIJA",
+            "Periodično Kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "DETEKCIJA",
+            "Prvo kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "Prvo DETEKCIJA",
+            "Prvo Kontrolisanje instalacija i uređaja za detekciju eksplozivnih i zapaljivih gasova": "Prvo DETEKCIJA",
+            
+            # Smoke and heat evacuation
+            "Periodično kontrolisanje instalacija za odvođenje dima i toplote": "DIM",
+            "Periodično Kontrolisanje instalacija za odvođenje dima i toplote": "DIM",
+            
+            # Explosion hazard zones
+            "Periodično kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Ex",
+            "Periodično Kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Ex",
+            "Prvo kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Prvo Ex",
+            "Prvo Kontrolisanje instalacija i uređaja u zonama opasnosti od eksplozije": "Prvo Ex",
+            
+            # Electrical installations
+            "Pregled i ispitivanje električnih instalacija": "EL",
+            "Pregled i ispitivanje gromobranskih instalacija": "GR"
+        }
+        
+        # Special cases for microclimate and lighting inspections
+        # TODO: Differentiate between MKL and OSV vs just MKL (as of 16.7.2025 - not yet resolved)
+        self.microclimate_mappings = {
+            "Ispitivanje mikroklime u letnjem periodu i osvetljenosti": "MKL L i OSV",
+            "Ispitivanje mikroklime u letnjem periodu": "MKL L",
+            "Ispitivanje mikroklime u letnjem periodu ": "MKL L",  # With trailing space
+            "Ispitivanje osvetljenosti": "OSV",
+            "Ispitivanje mikroklime  i osvetljenosti": "MKL I OSV",
+            "Ispitivanje mikroklime u zimskom periodu i osvetljenosti": "MKL Z i OSV",
+            "Ispitivanje mikroklime u zimskom periodu": "MKL Z",
+            "Ispitivanje mikroklime u zimskom periodu ": "MKL Z",  # With trailing space
+            "Ispitivanje uslova radne sredine": "URS",
+            "Ispitivanje uslova radne okoline": "URS",
+            "Pregled i ispitivanje otpora uzemljenja i galvanske neprekidnosti provodnika za izjednačavanje potencijala": "OU_i_IP",
+        }
+        
+        # Build comprehensive mapping including capitalization variants
+        self._build_activity_map()
+    
+    def _build_activity_map(self):
+        """Build the complete activity mapping including all variants."""
+        self.activity_map = {}
+        
+        # Add base mappings and their capitalized variants
+        for key, value in self.base_mappings.items():
+            self.activity_map[key] = value
+            # Add capitalized version (first word capitalized)
+            capitalized_key = self._capitalize_first_word(key)
+            if capitalized_key != key:
+                self.activity_map[capitalized_key] = value
+    
+    def _capitalize_first_word(self, text):
+        """Capitalize only the first word of the text."""
+        words = text.split()
+        if words:
+            words[0] = words[0].capitalize()
+        return " ".join(words)
+    
+    def add_activity(self, activity_name, code):
+        """
+        Add a new activity mapping.
+        
+        Args:
+            activity_name (str): The full activity name
+            code (str): The abbreviated code
+        """
+        self.base_mappings[activity_name] = code
+        self._build_activity_map()
+    
+    def add_microclimate_activity(self, activity_name, code):
+        """
+        Add a new microclimate-related activity mapping.
+        
+        Args:
+            activity_name (str): The full activity name
+            code (str): The abbreviated code
+        """
+        self.microclimate_mappings[activity_name] = code
+    
+    def add_urs_keyword(self, keyword):
+        """
+        Add a new keyword that triggers URS classification.
+        
+        Args:
+            keyword (str): The keyword to add
+        """
+        # This would require modifying the method to use instance variables
+        # For now, keywords are hardcoded in _is_urs_activity method
+        pass
+    
+    def _is_urs_activity(self, activity):
+        """
+        Check if activity should be classified as URS based on keywords.
+        
+        Args:
+            activity (str): The activity name
+            
+        Returns:
+            bool: True if activity contains URS keywords
+        """
+        # Keywords that trigger URS classification
+        urs_keywords = ["buke", "buka", "štetnosti", "zračenje", "zračenja"]
+        
+        # Convert to lowercase for case-insensitive matching
+        activity_lower = activity.lower()
+        
+        # Check if any URS keyword is present
+        return any(keyword in activity_lower for keyword in urs_keywords)
+    
+    def _is_otp_activity(self, activity):
+        """
+        Check if activity should be classified as URS based on keywords.
+        
+        Args:
+            activity (str): The activity name
+            
+        Returns:
+            bool: True if activity contains URS keywords
+        """
+        # Keywords that trigger URS classification
+        otp_keywords = ["uzemljenja", "izjednačavanje", "potencijala", "otpora", "statičkog"]
+        
+        # Convert to lowercase for case-insensitive matching
+        activity_lower = activity.lower()
+        
+        # Check if any URS keyword is present
+        return any(keyword in activity_lower for keyword in otp_keywords)    
+    
+    def get_mapping(self, activity):
+        """
+        Get the abbreviated code for an activity.
+        
+        Args:
+            activity (str): The activity name
+            
+        Returns:
+            str: The abbreviated code or original activity if no match
+        """
+        # Normalize input
+        activity = activity.strip()
+        
+        # Check for URS activities first (before other mappings)
+        if self._is_urs_activity(activity):
+            return "URS"
+        
+        if self._is_otp_activity(activity):
+            return "IP_i_OU"
+        
+        # Check main mappings
+        if activity in self.activity_map:
+            return self.activity_map[activity]
+        
+        # Check microclimate mappings
+        if activity in self.microclimate_mappings:
+            return self.microclimate_mappings[activity]
+        
+        # If no match found, return original activity
+        return activity
+    
+    def list_activities(self):
+        """List all available activity mappings."""
+        print("=== Main Activities ===")
+        for activity, code in sorted(self.base_mappings.items()):
+            print(f"'{activity}' -> '{code}'")
+        
+        print("\n=== Microclimate Activities ===")
+        for activity, code in sorted(self.microclimate_mappings.items()):
+            print(f"'{activity}' -> '{code}'")
+    
+# Global instance for easy use
+activity_mapper = ActivityMapper()
 
 def shorten_activity(activity):
-    for key, value in activity_map.items():
-        if key in activity:
-            return value
-    if "mikroklime" in activity or "mikroklima" in activity:
-        return "MKL"
-    if "osvetljenost" in activity or "osvetljenosti" in activity:
-        return "OSV"
-    if "gromobranskih" in activity or "gromobrani" in activity:
-        return "GR"
-    if "otkrivanje" in activity or "dojavu" in activity:
-        return "DP"
-    if "detekciju" in activity or "eksplozivnih" in activity:
-        return "Ex"
-    if "hidrantske" in activity or "hidrantskih" in activity:
-        return "H"
-    return activity  # If no match, keep original value
+    """
+    Convenience function to get abbreviated code for an activity.
+    
+    Args:
+        activity (str): The activity name
+        
+    Returns:
+        str: The abbreviated code or original activity if no match
+    """
+    return activity_mapper.get_mapping(activity)
 
-# pravi izveštaj za mesec (opciono filtrira zadati mesec po zadatoj aktivnosti)
+# pravi izveštaj za mesec (opciono filtrira zadati mesec po klijentu)
 def report_v_two(month, activity_text):
     # Connect to the SQLite database
     conn = sq.connect('Evidencija.db')
@@ -139,7 +334,7 @@ def on_button_click():
     activity_text = search_activity_Entry.get()
     report_v_two(selected_month, activity_text)
 
-def menu_5(): #ovo će biti za dugme x (menjaće lokacije snimanja izveštaja i naloga)
+def menu_5(): 
     global lvl2_5root, nalog_opseg
     lvl2_5root = ttkb.Toplevel()
     lvl2_5root.title("ŠTAMPANJE NALOGA")
@@ -181,34 +376,40 @@ def menu_4():
     nalog_opseg.bind("<Return>", lambda event: on_submit())
     exit4_btn = ttkb.Button(frame4, text="ZATVORI", bootstyle=SUCCESS, width=15, command=close_toplevel_four)
     exit4_btn.grid(row=1, column=1, padx=5, pady=15)
-    
 # meni za sortiranje aktivnosti po lokacijama klijenta za izabrani period
 def menu_3():
-    global  lvl2_3root, start_date, end_date, sek_entry
+    global  lvl2_3root, start_date, end_date, sek_entry, aprox_klijent, verifikovano_cb
     lvl2_3root = ttkb.Toplevel()
     lvl2_3root.title("IZVEŠTAJ ZA PERIOD")
     frame4 = ttkb.LabelFrame(lvl2_3root, bootstyle=SUCCESS)
     frame4.grid(row=0, column=0, padx=3, pady=3, sticky="news")  
-    # etikete
+    # labels 
     od_label = ttkb.Label(frame4, text="DATUM OD", bootstyle=SUCCESS, width=15)
-    od_label.grid(row=1,column=0, sticky="w", pady=3, padx=3)
+    od_label.grid(row=3,column=0, sticky="w", pady=3, padx=3)
     do_label = ttkb.Label(frame4, text="DATUM DO", bootstyle=SUCCESS, width=15)
-    do_label.grid(row=2, column=0, sticky="w", pady=3, padx=3)
+    do_label.grid(row=4, column=0, sticky="w", pady=3, padx=3)
     sek_label = ttkb.Label(frame4, text="SEKTOR:", bootstyle="success", width=15)
-    sek_label.grid(row=0, column=0, sticky="w", pady=3, padx=3)
-    # deo za unos
+    sek_label.grid(row=1, column=0, sticky="w", pady=3, padx=3)
+    aprox_klijent_label = ttkb.Label(frame4, text="KLIJENT", bootstyle="success", width=15)
+    aprox_klijent_label.grid(row=2,column=0, sticky="w", pady=3, padx=3)
+    verifikovano_cb_label = ttkb.Label(frame4, text="VERIFIKOVANO", bootstyle="success", width=15)
+    verifikovano_cb_label.grid(row=0, column=0, sticky="w", pady=3, padx=3)
+    # Entry
     start_date = ttkb.DateEntry(frame4, width=15, bootstyle="success", dateformat="%d.%m.%Y")
-    start_date.grid(row=1, column=1, padx=8, pady=3, sticky="w")
+    start_date.grid(row=3, column=1, padx=8, pady=3, sticky="w")
     end_date = ttkb.DateEntry(frame4, width=15, bootstyle="success", dateformat="%d.%m.%Y")
-    end_date.grid(row=2, column=1, padx=8, pady=3, sticky="w")
+    end_date.grid(row=4, column=1, padx=8, pady=3, sticky="w")
     sek_entry = ttkb.Combobox(frame4, width=15, bootstyle="success", values=["KT", "SPI", "SV"])
-    sek_entry.grid(row=0, column=1, sticky="w", pady=3, padx=8)
-    # dugmići
+    sek_entry.grid(row=1, column=1, sticky="w", pady=3, padx=8)
+    aprox_klijent = ttkb.Entry(frame4, width=19, bootstyle="success")
+    aprox_klijent.grid(row=2, column=1, padx=8, pady=3, sticky="w")
+    verifikovano_cb =ttkb.Combobox(frame4, width=15, bootstyle="success", values=["DA", "NE"])
+    verifikovano_cb.grid(row=0, column=1, padx=8, pady=3, sticky="w")
+    # buttons
     kreiraj = ttkb.Button(frame4, text="KREIRAJ IZVEŠTAJ", width=15, bootstyle=SUCCESS, command=sta_je_radjeno)    
-    kreiraj.grid(row=3, column=0, pady=15, padx=4)
+    kreiraj.grid(row=5, column=0, pady=15, padx=4)
     izađi = ttkb.Button(frame4, text="IZAĐI", width=15, bootstyle=SUCCESS, command=close_toplevel_tree)
-    izađi.grid(row=3, column=1, pady=15, padx=4)
-
+    izađi.grid(row=5, column=1, pady=15, padx=4)
 #  meni za mesečni izveštaj
 def menu_2():
     global mesec_combo, lvl2root, search_activity_Entry
@@ -230,15 +431,12 @@ def menu_2():
     exitlvl2_btn.grid(row=4, column=1, padx=10, pady=10, sticky="news")
 # pravi izveštaj za period (poseban excel u kojem su sve adrese i šta je na tim adresama rađeno)
 def sta_je_radjeno():
-    # Connect to the SQLite3 database
-    table_name = get_table_name()
-    conn = sq.connect("Evidencija.db")
-    c = conn.cursor()
-
-    # Get the dates from the DateEntry widgets
     od = start_date.entry.get()
     do = end_date.entry.get()
     sektor = sek_entry.get()
+    klijent_filter = aprox_klijent.get()
+    verifikovano_filter = verifikovano_cb.get()
+
     # Parse the dates into a format SQLite can understand (YYYY-MM-DD)
     try:
         od = parser.parse(od, dayfirst=True).strftime("%Y-%m-%d")
@@ -247,51 +445,139 @@ def sta_je_radjeno():
         print("Invalid date format")
         return
 
-    # Debug output to check date parsing
     print(f"Date Issued: {od}, Deadline: {do}")
+    print(f"Sektor: {sektor}, Klijent filter: {klijent_filter}, Verifikovano: {verifikovano_filter}")
 
-    # Define the SQL query with reformatting of rok
-    
-    query = f"""
-    SELECT klijent, mesto, adresa, aktivnost, rok
-    FROM {table_name}
-    WHERE 
-        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ? 
-        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-        AND sektor = ?
-    """
-    
-    # Execute the query with the date parameters
-    data = pd.read_sql_query(query, conn, params=[od, do, sektor])
+    conn = sq.connect("Evidencija.db")
 
-    # Check if data is returned
-    if data.empty:
-        print("No data found for the given date range.")
+    tables = [f"Evidencija{current_Y-1}", f"Evidencija{current_Y}"]
+    all_data = []
+
+    # Prepare verification condition
+    extra_condition = ""
+    if verifikovano_filter == "DA":
+        extra_condition = "AND verifikovano_dana IS NOT NULL"
+    elif verifikovano_filter == "NE":
+        extra_condition = "AND verifikovano_dana IS NULL"
+
+    for table_name in tables:
+        try:
+            # Build query depending on filters
+            if sektor and sektor.strip():
+                if klijent_filter and klijent_filter.strip():
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        AND sektor = ?
+                        AND klijent LIKE ?
+                        {extra_condition}
+                    """
+                    params = [od, do, sektor, f"%{klijent_filter}%"]
+                else:
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        AND sektor = ?
+                        {extra_condition}
+                    """
+                    params = [od, do, sektor]
+            else:
+                if klijent_filter and klijent_filter.strip():
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        AND klijent LIKE ?
+                        {extra_condition}
+                    """
+                    params = [od, do, f"%{klijent_filter}%"]
+                else:
+                    query = f"""
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    FROM {table_name}
+                    WHERE
+                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
+                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
+                        {extra_condition}
+                    """
+                    params = [od, do]
+
+            # Execute query
+            data = pd.read_sql_query(query, conn, params=params)
+
+            if not data.empty:
+                data['source_table'] = table_name
+                all_data.append(data)
+                print(f"Data found in {table_name}: {len(data)} rows")
+            else:
+                print(f"No data found in {table_name} for the given criteria.")
+
+        except Exception as e:
+            print(f"Error accessing table {table_name}: {str(e)}")
+            continue
+
+    if all_data:
+        combined_data = pd.concat(all_data, ignore_index=True)
+        print(f"Total combined data: {len(combined_data)} rows")
     else:
-        print(f"Data found: {len(data)} rows")
+        print("No data found in any table for the given criteria.")
+        conn.close()
+        return
 
-    # Ensure the date format is consistent in the DataFrame
-    data['rok'] = pd.to_datetime(data['rok'], format="%d.%m.%Y", dayfirst=True)
-    data['rok'] = data['rok'].dt.strftime("%d.%m.%Y")
+    # Drop source table helper
+    final_combined_data = combined_data.drop('source_table', axis=1)
+    conn.close()
 
-    data['aktivnost'] = data['aktivnost'].apply(shorten_activity)
+    # Ensure date format
+    final_combined_data['rok'] = pd.to_datetime(final_combined_data['rok'], format="%d.%m.%Y", dayfirst=True)
+    final_combined_data['rok'] = final_combined_data['rok'].dt.strftime("%d.%m.%Y")
 
-    # Create a pivot table to group activities by 'klijent', 'mesto', and 'Adresa'
-    data['ActivityNum'] = data.groupby(['rok', 'klijent', 'mesto', 'adresa']).cumcount() + 1
-    pivot_data = data.pivot(index=['rok', 'klijent', 'mesto', 'adresa'], columns='ActivityNum', values='aktivnost')
+    # Shorten activity names
+    final_combined_data['aktivnost'] = final_combined_data['aktivnost'].apply(shorten_activity)
 
-    # Rename the columns to reflect Aktivnost1, Aktivnost2, ...
+    # Group activities but keep verifikovano_dana
+    final_combined_data['ActivityNum'] = final_combined_data.groupby(
+        ['rok', 'klijent', 'mesto', 'adresa', 'sektor', 'verifikovano_dana']
+    ).cumcount() + 1
+
+    pivot_data = final_combined_data.pivot(
+        index=['rok', 'klijent', 'mesto', 'adresa', 'sektor', 'verifikovano_dana'],
+        columns='ActivityNum',
+        values='aktivnost'
+    )
+
     pivot_data.columns = [f"aktivnost{i}" for i in pivot_data.columns]
-
-    # Reset the index to get 'Klijent', 'Mesto', and 'Adresa' as columns
     final_data = pivot_data.reset_index()
 
-    # Save the data to an Excel file
+    # Save to Excel
     folder_path1 = r"PERIOD"
-    report_filename = f'{folder_path1}\\izveštaj za period od {parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}_{sektor}.xlsx'
+    sector_part = f"_{sektor}" if sektor and sektor.strip() else "_svi_sektori"
+    client_part = f"_klijent_{klijent_filter}" if klijent_filter and klijent_filter.strip() else ""
+    verif_part = f"_verif_{verifikovano_filter}" if verifikovano_filter else ""
+
+    report_filename = (
+        f'{folder_path1}\\izveštaj za period od '
+        f'{parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}'
+        f'{sector_part}{client_part}{verif_part}.xlsx'
+    )
+
     final_data.to_excel(report_filename, index=False)
-    messagebox.showinfo(title="OBAVEŠTENJE", message=f"izveštaj za period od {parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}_{sektor}.xlsx" + " je uspešno formiran")
-    conn.close()
+
+    # Success message
+    sector_message = f"sektor {sektor}" if sektor and sektor.strip() else "svi sektori"
+    success_message = (
+        f"izveštaj za period od {parser.parse(od).strftime('%d.%m.%Y')} "
+        f"do {parser.parse(do).strftime('%d.%m.%Y')} za {sector_message}{client_part}{verif_part}.xlsx je uspešno formiran"
+    )
+    messagebox.showinfo(title="OBAVEŠTENJE", message=success_message)
 
 def fetch_imena():
     global imena
@@ -366,7 +652,6 @@ def unesi():
     rowid_entry.delete(0, "end")
     rowid_entry.insert(0, maxid+1)
     conn.close()
-
 # popunjava izdavaoce naloga u odnosu na izabrani sektor
 def sektor_changed(event):
    
@@ -431,8 +716,7 @@ def set_repeat_table_header(row):
             tr = row._element  # Get the row's XML element
             tbl_header = OxmlElement('w:tblHeader')  # Create the repeat header XML element
             tr.get_or_add_trPr().append(tbl_header)
-
-## Function to create a Word document with the fetched data
+# Function to create a Word document with the fetched data
 def create_word_nalog(data, headers, br_naloga):
     global t1  # 't1' is the 'sektor' column value
     for item in data:
@@ -486,7 +770,6 @@ def create_word_nalog(data, headers, br_naloga):
         ("DATUM IZDAVANJA / ROK: ", f"{t3} - {t4}")
     ]
 
-
     for label, value in info_paragraphs:
         p = cell_left.add_paragraph()
         run_label = p.add_run(label)
@@ -518,8 +801,9 @@ def create_word_nalog(data, headers, br_naloga):
     included_headers = ['KLIJENT', 'MESTO', 'ADRESA', 'AKTIVNOST', 'KONTAKT', 'VOĐA \nTIMA', 'ČLANOVI \nTIMA', 'BR. DOK.', 'PONUDA \nUGOVOR', 'NAPOMENA']
 
     table = doc.add_table(rows=1, cols=len(included_headers), style="Light Grid Accent 5") 
-    table.autofitContent = True
     table.allow_autofitContent = True
+    table.autofitContent = True
+    
 
     hdr_cells = table.rows[0].cells
     set_repeat_table_header(table.rows[0])
@@ -581,7 +865,6 @@ def create_word_nalog(data, headers, br_naloga):
 
     doc.save(full_path)
     messagebox.showinfo("ČUVANJE", f"Dokument '{doc_filename}' je uspešno kreiran.")
-
 # handles creation of Nalog
 def on_submit():
     input_value = nalog_opseg.get().strip()  # Get the input value and strip spaces
@@ -748,7 +1031,7 @@ def edit():
 
 def edit2():
     selected1 = drvo.focus()
-    values1 = (entry_klijent.get(), entry_ponuda.get(),  entry_kontakt.get(), entry_mesto.get(), entry_adresa.get(), entry_pun_naziv.get())
+    values1 = (entry_klijent.get(), entry_ponuda.get(),  entry_kontakt.get(), entry_mesto.get(), entry_adresa.get(), entry_pun_naziv.get(), identry.get())
     drvo.item(selected1, values=values1)
     
     # Update the database
@@ -779,7 +1062,6 @@ def edit2():
     conn.close()
 
 def select_record(event):
-    
     num_entry.delete(0, END)
     combo.delete(0, END)
     issuer_entry.delete(0, END)
@@ -800,10 +1082,10 @@ def select_record(event):
     note_entry.delete(0, END)
     rowid_entry.delete(0, END)
 
-    selected = tree.focus()
-	
-    values = tree.item(selected, 'values')
 
+    selected = tree.focus()
+    values = tree.item(selected, 'values')
+    
     num_entry.insert(0, values[0])
     combo.insert(0, values[1])
     issuer_entry.insert(0, values[2])
@@ -823,6 +1105,21 @@ def select_record(event):
     invoice_no_entry.insert(0, values[16])
     note_entry.insert(0, values[17])
     rowid_entry.insert(0, values[18])
+   
+    
+    rowid_value = values[18]  # rowid is stored at index 18
+    table_name = get_table_name()
+
+    conn = sq.connect("Evidencija.db")
+    c = conn.cursor()
+    c.execute(f"SELECT verifikovano_dana FROM {table_name} WHERE rowid = ?", (rowid_value,))
+    verifikovano = c.fetchone()[0]
+    conn.close()
+
+    if verifikovano in (None, ""):
+        date_verified_var.set("off")
+    else:
+        date_verified_var.set("on")
 
 def select_record_in_klijent(event):
     
@@ -964,9 +1261,14 @@ def lb2():
     task_entry.insert(0, lb2)
 
 def lb3():
-    lb3 = "Merenje statičkog elektriciteta i otpora uzemljenja"
+    lb3 = "Pregled i ispitivanje statičkog elektriciteta"
     task_entry.delete(0, END)
     task_entry.insert(0, lb3)
+
+def lb4():
+    lb4 = "Ispitivanje uslova radne sredine"
+    task_entry.delete(0, END)
+    task_entry.insert(0, lb4)
 
 def new_client():
     global entry_klijent, lvl2_2root, entry_adresa, entry_kontakt, entry_mesto, entry_ponuda, entry_pun_naziv, drvo, identry
@@ -1103,7 +1405,52 @@ def fill_firma_on_focus_out(event):
     if pun_naziv_var.get():
         firma_var.set(pun_naziv_var.get())
 
-#all frames
+def verifikuj():
+    """Update the selected record with verification date when toggle is switched"""
+    selected = tree.focus()
+    if not selected:
+        messagebox.showwarning("UPOZORENJE", "Molimo selektujte red koji želite da verifikujete.")
+        return
+    
+    danas = datetime.datetime.now().strftime("%d.%m.%Y")
+    
+    # Get the current values from the selected row
+    values = tree.item(selected, 'values')
+    if not values:
+        return
+    
+    rowid_value = values[18]
+    
+    table_name = get_table_name()
+    conn = sq.connect("Evidencija.db")
+    c = conn.cursor()
+
+    try:
+        if date_verified_var.get() == "on":
+            # Update database with verification date
+            c.execute(f"""UPDATE {table_name} SET verifikovano_dana = ? WHERE rowid = ?""", 
+                     (danas, rowid_value))
+            conn.commit()
+            
+            update_treeview()
+            messagebox.showinfo("OBAVEŠTENJE", f"Nalog je verifikovan dana {danas}")
+        
+        else:
+            # Remove verification date if unchecked
+            c.execute(f"""UPDATE {table_name} SET verifikovano_dana = NULL WHERE rowid = ?""", 
+                     (rowid_value,))
+            conn.commit()
+            
+            update_treeview()
+            messagebox.showinfo("OBAVEŠTENJE", "Verifikacija je uklonjena")
+    
+    except Exception as e:
+        messagebox.showerror("GREŠKA", f"Greška pri verifikovanju: {str(e)}")
+    
+    finally:
+        conn.close()
+
+# all frames
 basic_frame =ttkb.LabelFrame(root, text="OSNOVNI PODACI", bootstyle="success.TLabelframe")
 basic_frame.grid(row=0, column=0, padx=5, pady=5, sticky="news")
 client_frame =ttkb.LabelFrame(root, text="PODACI O KLIJENTU", bootstyle="success")
@@ -1123,9 +1470,9 @@ lb_tasks_frame.grid(row=1, column=3, padx=5, pady=5, sticky="news")
 tree_frame =ttkb.Frame(root)
 tree_frame.grid(row=4, column=0, columnspan = 4, padx=5, pady=5, sticky="news")
 
-#all labels widgets
+# all labels widgets
 
-    #labels for basic frame
+    # labels for basic frame
 sec_label =ttkb.Label(basic_frame, text="Sektor:", width=15, font=("Ariel", 10)).grid(row=1, column=0)
 num_label =ttkb.Label(basic_frame, text="Br. Naloga:", width=15, font=("Ariel", 10)).grid(row=2, column=0)
 issuer_label =ttkb.Label(basic_frame, text="Izdavalac naloga:", width=15, font=("Ariel", 10)).grid(row=3, column=0)
@@ -1135,21 +1482,22 @@ date_issued_label =ttkb.Label(basic_frame, text="Datum izdavanja naloga:", width
 deadline_label =ttkb.Label(basic_frame, text="Rok za izvršenje naloga:", width=25, font=("Ariel", 10)).grid(row=1, column=3)
 con_person_label =ttkb.Label(basic_frame, text="Osoba za kontakt:", width=25, font=("Ariel", 10)).grid(row=2, column=3)
 
-    #labels for client frame
+    # labels for client frame
 client_label =ttkb.Label(client_frame, text="Klijent", width=15, font=("Ariel", 10)).grid(row=0, column=0)
 city_label =ttkb.Label(client_frame, text="Mesto:", width=15, font=("Ariel", 10)).grid(row=1, column=0)
 addres_label =ttkb.Label(client_frame, text="Adresa:", width=15, font=("Ariel", 10)).grid(row=0, column=2)
 pun_naziv_label =ttkb.Label(client_frame, text="Naziv i adresa:", width=15, font=("Ariel", 10)).grid(row=2, column=0)
 invoice_no_label =ttkb.Label(client_frame, text="Br. Ponude", width=15, font=("Ariel", 10)).grid(row=1, column=2)
     
-    #labels for task frame
+    # labels for task frame
 task_No_label =ttkb.Label(task_frame, text="Br. zadatka:", width=25, font=("Ariel", 10)).grid(row=0, column=0, pady=5, sticky="w")
 unique_id_label =ttkb.Label(task_frame, text="ID", width=5, font=("Ariel", 10)).grid(row=0, column=1, sticky="e")
 task_label =ttkb.Label(task_frame, text="Aktivnost / Zadatak:", width=40, font=("Ariel", 10)).grid(row=2, column=0, pady=5, sticky="w")
 note_label =ttkb.Label(task_frame, text="Napomena:", width=40, font=("Ariel", 10)).grid(row=4, column=0, pady=5, sticky="w")
+# radio_label = ttkb.Label(task_frame, text="Verifikovano:", width=12, font=("Ariel", 10)).grid(row=6, column=0, pady=5, sticky="w")
 
-#all Entry widgets
-    #in basic frame
+# all Entry widgets
+    # in basic frame
 combo =ttkb.Combobox(basic_frame, values=["KT", "LB", "SPI", "SSP", "CE", "SV"], width=15, style="light")
 combo.grid(row=1, column=1, padx=10,pady=10, sticky="w")
 num_entry =ttkb.Entry(basic_frame, width=20, style="light")
@@ -1179,7 +1527,7 @@ deadline_entry.grid(row=1, column=4,pady=10)
 con_person_entry =ttkb.Entry(basic_frame, width=20, style="light", textvariable=kontakt_var)
 con_person_entry.grid(row=2, column=4, padx=10,pady=10)
 
-    #in client frame
+    # in client frame
 client_entry =ttkb.Entry(client_frame, width=20, style="light", textvariable=firma_var)
 client_entry.grid(row=0, column=1, padx=10,pady=10, sticky="w")
 city_entry =ttkb.Entry(client_frame, width=20, style="light", textvariable=mesto_var)
@@ -1191,12 +1539,12 @@ invoice_no_entry.grid(row=1, column=3, padx=10,pady=10, sticky="w")
 pun_naziv_entry =ttkb.Entry(client_frame, width=50, style="light", textvariable=pun_naziv_var)
 pun_naziv_entry.grid(row=2, column=1, padx=10,pady=10, sticky="w")
 
-    #in task frame
+    # in task frame
 task_No_entry =ttkb.Entry(task_frame, width=20, style="light")
 task_No_entry.grid(row=1, column=0, padx=5,pady=5, columnspan=2, sticky="w")
 rowid_entry =ttkb.Entry(task_frame, width=5, style="light")
 rowid_entry.grid(row=1, column=1, sticky="e")
-c.execute("SELECT MAX(rowid) FROM Evidencija2025")
+c.execute(f"SELECT MAX(rowid) FROM Evidencija{current_Y}")
 maxid = c.fetchone()[0]
 
 if maxid == 0 or maxnalog is None or maxid is None:
@@ -1210,8 +1558,10 @@ note_entry =ttkb.Entry(task_frame, width=85, style="light")
 note_entry.grid(row=5,column=0, padx=5,pady=5, columnspan=2, sticky="w")
 set_id_btn =ttkb.Button(task_frame, text="RESET", width=5, style="light", command=newid)
 set_id_btn.grid(row=1, column=2)
+date_verified =ttkb.Checkbutton(task_frame, bootstyle="primary, square-toggle", variable=date_verified_var, onvalue="on", offvalue="off", text="Verifikovano", command=verifikuj)
+date_verified.grid(row=6, column=0, padx=10, pady=15, sticky="w")
 
-#all btns in btn frame
+    # all btns in btn frame
 fill_btn =ttkb.Button(btns1_frame, text="UNESI NALOG", width=20, style="solid toolbutton", command=unesi)
 fill_btn.grid(row=0, column=0, padx=20, pady=5, sticky="w")
 reset_btn =ttkb.Button(btns1_frame, text="NOV NALOG", width=20, style="solid toolbutton", command=reset)
@@ -1233,7 +1583,7 @@ nalog_u_doc.grid(row=0, column=3, padx=20, pady=5, sticky="we")
 seticuse2_btn =ttkb.Button(btns2_frame, text="SAČUVAJ LOKACIJU", width=20, style="solid toolbutton", state="disabled")
 seticuse2_btn.grid(row=1, column=0, padx=20, pady=5, sticky="we")
 
-    #in kt frame
+    # in kt frame
 KT1 =ttkb.Button(kt_tasks_frame, text="K - 1", width=5, style="solid toolbutton", command=k1).grid(row=0, column=0, padx=8, pady=8)
 KT2 =ttkb.Button(kt_tasks_frame, text="K - 2", width=5, style="solid toolbutton", command=k2).grid(row=0, column=1, padx=8, pady=8)
 KT3 =ttkb.Button(kt_tasks_frame, text="K - 3", width=5, style="solid toolbutton", command=k3).grid(row=0, column=2, padx=8, pady=8)
@@ -1244,7 +1594,7 @@ KT7 =ttkb.Button(kt_tasks_frame, text="K - 7", width=5, style="solid toolbutton"
 KT8 =ttkb.Button(kt_tasks_frame, text="K - 8", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=1, padx=8, pady=8)
 KT9 =ttkb.Button(kt_tasks_frame, text="K - 9", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=2, padx=8, pady=8)
 
-    #in SPI frame
+    # in SPI frame
 SPI1 =ttkb.Button(spi_tasks_frame, text="SPI - 1", width=6, style="solid toolbutton", command=im1).grid(row=0, column=0, padx=8, pady=8)
 SPI2 =ttkb.Button(spi_tasks_frame, text="SPI - 2", width=6, style="solid toolbutton", command=im2).grid(row=0, column=1, padx=8, pady=8)
 SPI3 =ttkb.Button(spi_tasks_frame, text="SPI - 3", width=6, style="solid toolbutton", command=im3).grid(row=0, column=2, padx=8, pady=8)
@@ -1259,14 +1609,14 @@ SPI6 =ttkb.Button(spi_tasks_frame, text="SPI - 9", width=6, style="solid toolbut
 LB1 =ttkb.Button(lb_tasks_frame, text="LB - 1", width=5, style="solid toolbutton", command=lb1).grid(row=0, column=0, padx=8, pady=8)
 LB2 =ttkb.Button(lb_tasks_frame, text="LB - 2", width=5, style="solid toolbutton", command=lb2).grid(row=0, column=1, padx=8, pady=8)
 LB3 =ttkb.Button(lb_tasks_frame, text="LB - 3", width=5, style="solid toolbutton", command=lb3).grid(row=0, column=2, padx=8, pady=8)
-LB4 =ttkb.Button(lb_tasks_frame, text="LB - 4", width=5, style="solid toolbutton", state="disabled").grid(row=1, column=0, padx=8, pady=8)
+LB4 =ttkb.Button(lb_tasks_frame, text="LB - 4", width=5, style="solid toolbutton", command=lb4).grid(row=1, column=0, padx=8, pady=8)
 LB5 =ttkb.Button(lb_tasks_frame, text="LB - 5", width=5, style="solid toolbutton", state="disabled").grid(row=1, column=1, padx=8, pady=8)
 LB6 =ttkb.Button(lb_tasks_frame, text="LB - 6", width=5, style="solid toolbutton", state="disabled").grid(row=1, column=2, padx=8, pady=8)
 LB7 =ttkb.Button(lb_tasks_frame, text="LB - 7", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=0, padx=8, pady=8)
 LB8 =ttkb.Button(lb_tasks_frame, text="LB - 8", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=1, padx=8, pady=8)
 LB9 =ttkb.Button(lb_tasks_frame, text="LB - 9", width=5, style="solid toolbutton", state="disabled").grid(row=2, column=2, padx=8, pady=8)
     
-    #in tree frame
+    # in tree frame
 scroll = ttkb.Scrollbar(tree_frame, orient="vertical", style="success")
 scroll.pack(side=RIGHT, fill=Y)
 scrollx = ttkb.Scrollbar(tree_frame, orient="horizontal", style="success")
@@ -1281,6 +1631,7 @@ scrollx.config(command=tree.xview)
 
 tree.tag_configure('oddrow', background="#0D222F")
 tree.tag_configure('evenrow', background="#16394F")
+tree.tag_configure('verified', background="#2D5016", foreground="#E8F5E8")
 style.map('Treeview', background=[('selected', "#DAA520")])
 
 tree_frame.configure(width=1000, height=300)
@@ -1289,7 +1640,8 @@ client_frame.configure(width=400, height=300)
 
 tree["columns"] = ("br_naloga", "sektor", "izdavalac", "vođa_tima", 
                     "član_tima_1", "član_tima_2", "član_tima_3", "član_tima_4", 
-                    "klijent", "mesto", "adresa", "aktivnost", "datum_izdavanja", "rok", "kontakt", "broj_dokumenta", "br_ponude", "Napomena", "rowid")
+                    "klijent", "mesto", "adresa", "aktivnost", "datum_izdavanja", "rok",
+                      "kontakt", "broj_dokumenta", "br_ponude", "Napomena", "rowid")
 
 tree.column("#0", width=0, stretch=NO)
 tree.column("br_naloga", anchor=CENTER, width=60, stretch=True)
@@ -1311,6 +1663,7 @@ tree.column("broj_dokumenta", anchor=W, width=120, stretch=True)
 tree.column("br_ponude", anchor=W, width=150, stretch=True)
 tree.column("Napomena", anchor=W, width=200, stretch=True)
 tree.column("rowid", anchor=W, width=0, stretch=NO)
+#tree.column("verifikovano_dana", anchor=W, width=10, stretch=True)
 
 tree.heading("#0", text="\n", anchor=W)
 tree.heading("br_naloga", text="BROJ", anchor=CENTER)
@@ -1332,6 +1685,7 @@ tree.heading("broj_dokumenta", text="BROJ \nDOKUMENTA", anchor=CENTER)
 tree.heading("br_ponude", text="BR \nPONUDE", anchor=CENTER)
 tree.heading("Napomena", text="NAPOMENA", anchor=CENTER)
 tree.heading("rowid", text="id", anchor=CENTER)
+#tree.heading("verifikovano_dana", text="VERIFIKOVANO", anchor=CENTER)
 
 # bindings & events
 imena = fetch_imena()
@@ -1362,31 +1716,34 @@ def get_table_name():
     return f"Evidencija{selected_year.get()}"
 
 def update_treeview():
-    """Update the treeview with data from the selected year's table."""
+    """Update the treeview with data from the selected year's table with highlighting for verified records."""
     table_name = get_table_name()
     conn = sq.connect(db_name)
     c = conn.cursor()
-#potencijalno mogu ovde da mu dam komandu da sortira po broju naloga
+    
     c.execute(f"SELECT *, rowid FROM {table_name} ORDER BY br_naloga")
     records = c.fetchall()
-
+    
     # Clear the treeview before inserting new data
     tree.delete(*tree.get_children())
-
-    # Add our data to the screen
+    
     global count
     count = 0
-
+    
     for record in records:
-        if count % 2 == 0:
+        # Check if record is verified (verifikovano_dana is not NULL)
+        # verifikovano_dana should be at index 19 (after rowid which is added at the end)
+        is_verified = record[19] is not None and record[19] != ""
+        
+        if is_verified:
+            # Use verified tag for highlighted appearance
+            tree.insert("", "end", iid=count, text='', values=record, tags=('verified',))
+        elif count % 2 == 0:
             tree.insert("", "end", iid=count, text='', values=record, tags=('evenrow',))
-
         else:
             tree.insert("", "end", iid=count, text='', values=record, tags=('oddrow',))
-
-        # Increment counter inside the loop
         count += 1
-
+    
     conn.commit()
     conn.close()
 
@@ -1411,10 +1768,5 @@ tree.bind("<ButtonRelease-1>", select_record)
 
 client_entry.bind('<KeyRelease>', update_widgets)
 client_entry.bind('<FocusOut>', fill_firma_on_focus_out)
-
-
-
-#temporary here until determine why certain bug appears
-print(f"maxnalog: {repr(maxnalog)}")
 
 root.mainloop()
