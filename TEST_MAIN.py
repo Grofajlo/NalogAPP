@@ -286,7 +286,6 @@ def shorten_activity(activity):
         str: The abbreviated code or original activity if no match
     """
     return activity_mapper.get_mapping(activity)
-
 # pravi izveštaj za mesec (opciono filtrira zadati mesec po klijentu)
 def report_v_two(month, activity_text):
     # Connect to the SQLite database
@@ -435,7 +434,6 @@ def menu_2():
     exitlvl2_btn = ttkb.Button(frame2, text="IZAĐI", bootstyle="success", width=15, command=close_toplevel)
     exitlvl2_btn.grid(row=4, column=1, padx=10, pady=10, sticky="news")
 # pravi izveštaj za period (poseban excel u kojem su sve adrese i šta je na tim adresama rađeno)
-
 def sta_je_radjeno(date_from=None, date_to=None, sektor=None, klijent=None, verifikovano=None):
     if not date_from or not date_to:
         today = dt.date.today()
@@ -565,6 +563,7 @@ def sta_je_radjeno(date_from=None, date_to=None, sektor=None, klijent=None, veri
         f"Izveštaj od {parser.parse(od).strftime('%d.%m.%Y')} do {parser.parse(do).strftime('%d.%m.%Y')} "
         f"za {('sektor '+sektor) if sektor else 'sve sektore'}{client_part}{verif_part}.xlsx je uspešno formiran."
     )
+
 def fetch_imena():
     global imena
     veza = sq.connect("OSOBLJE.db")
