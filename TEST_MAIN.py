@@ -18,9 +18,11 @@ from docx.oxml.ns import qn  # for accessing XML elements in docx
 from docx.oxml import OxmlElement 
 from docx.shared import RGBColor
 from datetime import date
+import datetime as dt
+from openpyxl import load_workbook
+from openpyxl.styles import Font, Alignment, Border, Side
 
-# TESTIRAM PROŠIRENU EVIDENCIJU SA KOLONOM 'PREDATO DANA' I 'PRIORITETNA IZRADA'
-
+# VERIFIKACIJA ISPRAVE/IZVEŠTAJA FUNKCIONIŠE I REDIZAJNIRANA FUNKCIJA ZA PRAVLJENE IZVEŠTAJA ZA PERIOD
 
 
 current_Y = date.today().year
@@ -64,7 +66,6 @@ con.close()
 
 db_name = "Evidencija.db"
 
-# ovde treba da se uzme u obzir da li je prvo/kontrlono ili periodično
 class ActivityMapper:
     """
     A flexible mapper for Serbian fire safety activity names to abbreviated codes.
@@ -272,7 +273,6 @@ class ActivityMapper:
         for activity, code in sorted(self.microclimate_mappings.items()):
             print(f"'{activity}' -> '{code}'")
     
-# Global instance for easy use
 activity_mapper = ActivityMapper()
 
 def shorten_activity(activity):
@@ -406,7 +406,12 @@ def menu_3():
     verifikovano_cb =ttkb.Combobox(frame4, width=15, bootstyle="success", values=["DA", "NE"])
     verifikovano_cb.grid(row=0, column=1, padx=8, pady=3, sticky="w")
     # buttons
-    kreiraj = ttkb.Button(frame4, text="KREIRAJ IZVEŠTAJ", width=15, bootstyle=SUCCESS, command=sta_je_radjeno)    
+    kreiraj = ttkb.Button(frame4, text="KREIRAJ IZVEŠTAJ", width=15, bootstyle=SUCCESS, command=lambda: sta_je_radjeno(
+           start_date.entry.get(),
+           end_date.entry.get(),
+           sek_entry.get(),
+           aprox_klijent.get(),
+           verifikovano_cb.get()))    
     kreiraj.grid(row=5, column=0, pady=15, padx=4)
     izađi = ttkb.Button(frame4, text="IZAĐI", width=15, bootstyle=SUCCESS, command=close_toplevel_tree)
     izađi.grid(row=5, column=1, pady=15, padx=4)
@@ -430,155 +435,136 @@ def menu_2():
     exitlvl2_btn = ttkb.Button(frame2, text="IZAĐI", bootstyle="success", width=15, command=close_toplevel)
     exitlvl2_btn.grid(row=4, column=1, padx=10, pady=10, sticky="news")
 # pravi izveštaj za period (poseban excel u kojem su sve adrese i šta je na tim adresama rađeno)
-def sta_je_radjeno():
-    od = start_date.entry.get()
-    do = end_date.entry.get()
-    sektor = sek_entry.get()
-    klijent_filter = aprox_klijent.get()
-    verifikovano_filter = verifikovano_cb.get()
 
-    # Parse the dates into a format SQLite can understand (YYYY-MM-DD)
+def sta_je_radjeno(date_from=None, date_to=None, sektor=None, klijent=None, verifikovano=None):
+    if not date_from or not date_to:
+        today = dt.date.today()
+        first_day = today.replace(day=1)
+        last_day = (first_day.replace(month=first_day.month % 12 + 1, day=1) - dt.timedelta(days=1))
+        date_from, date_to = first_day.strftime("%d.%m.%Y"), last_day.strftime("%d.%m.%Y")
+
     try:
-        od = parser.parse(od, dayfirst=True).strftime("%Y-%m-%d")
-        do = parser.parse(do, dayfirst=True).strftime("%Y-%m-%d")
+        od = parser.parse(date_from, dayfirst=True).strftime("%Y-%m-%d")
+        do = parser.parse(date_to, dayfirst=True).strftime("%Y-%m-%d")
     except ValueError:
         print("Invalid date format")
         return
 
-    print(f"Date Issued: {od}, Deadline: {do}")
-    print(f"Sektor: {sektor}, Klijent filter: {klijent_filter}, Verifikovano: {verifikovano_filter}")
+    print(f"Date range: {od} → {do}")
+    print(f"Sektor: {sektor}, Klijent: {klijent}, Verifikovano: {verifikovano}")
 
     conn = sq.connect("Evidencija.db")
-
+    current_Y = dt.date.today().year
     tables = [f"Evidencija{current_Y-1}", f"Evidencija{current_Y}"]
-    all_data = []
 
-    # Prepare verification condition
+    all_data = []
     extra_condition = ""
-    if verifikovano_filter == "DA":
+    if verifikovano == "DA":
         extra_condition = "AND verifikovano_dana IS NOT NULL"
-    elif verifikovano_filter == "NE":
+    elif verifikovano == "NE":
         extra_condition = "AND verifikovano_dana IS NULL"
 
-    for table_name in tables:
+    for table in tables:
+        query = f"""
+            SELECT klijent, mesto, adresa, aktivnost, rok, sektor,
+                   COALESCE(verifikovano_dana, '-') as verifikovano_dana
+            FROM {table}
+            WHERE date(substr(rok,7,4)||'-'||substr(rok,4,2)||'-'||substr(rok,1,2)) BETWEEN ? AND ?
+                  {f"AND sektor = ?" if sektor else ""}
+                  {f"AND klijent LIKE ?" if klijent else ""}
+                  {extra_condition}
+        """
+        params = [od, do]
+        if sektor: params.append(sektor)
+        if klijent: params.append(f"%{klijent}%")
+
         try:
-            # Build query depending on filters
-            if sektor and sektor.strip():
-                if klijent_filter and klijent_filter.strip():
-                    query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
-                    FROM {table_name}
-                    WHERE
-                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
-                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                        AND sektor = ?
-                        AND klijent LIKE ?
-                        {extra_condition}
-                    """
-                    params = [od, do, sektor, f"%{klijent_filter}%"]
-                else:
-                    query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
-                    FROM {table_name}
-                    WHERE
-                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
-                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                        AND sektor = ?
-                        {extra_condition}
-                    """
-                    params = [od, do, sektor]
+            df = pd.read_sql_query(query, conn, params=params)
+            if not df.empty:
+                df["source_table"] = table
+                all_data.append(df)
+                print(f"✅ Data found in {table}: {len(df)} rows")
             else:
-                if klijent_filter and klijent_filter.strip():
-                    query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
-                    FROM {table_name}
-                    WHERE
-                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
-                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                        AND klijent LIKE ?
-                        {extra_condition}
-                    """
-                    params = [od, do, f"%{klijent_filter}%"]
-                else:
-                    query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
-                    FROM {table_name}
-                    WHERE
-                        date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
-                        AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                        {extra_condition}
-                    """
-                    params = [od, do]
-
-            # Execute query
-            data = pd.read_sql_query(query, conn, params=params)
-
-            if not data.empty:
-                data['source_table'] = table_name
-                all_data.append(data)
-                print(f"Data found in {table_name}: {len(data)} rows")
-            else:
-                print(f"No data found in {table_name} for the given criteria.")
-
+                print(f"⚠️ No data in {table}")
         except Exception as e:
-            print(f"Error accessing table {table_name}: {str(e)}")
-            continue
+            print(f"Error reading {table}: {e}")
 
-    if all_data:
-        combined_data = pd.concat(all_data, ignore_index=True)
-        print(f"Total combined data: {len(combined_data)} rows")
-    else:
-        print("No data found in any table for the given criteria.")
-        conn.close()
-        return
-
-    # Drop source table helper
-    final_combined_data = combined_data.drop('source_table', axis=1)
     conn.close()
 
-    # Ensure date format
-    final_combined_data['rok'] = pd.to_datetime(final_combined_data['rok'], format="%d.%m.%Y", dayfirst=True)
-    final_combined_data['rok'] = final_combined_data['rok'].dt.strftime("%d.%m.%Y")
+    if not all_data:
+        messagebox.showinfo("OBAVEŠTENJE", "Nema podataka za zadate kriterijume.")
+        return
 
-    # Shorten activity names
-    final_combined_data['aktivnost'] = final_combined_data['aktivnost'].apply(shorten_activity)
+    combined = pd.concat(all_data, ignore_index=True)
 
-    # Group activities but keep verifikovano_dana
-    final_combined_data['ActivityNum'] = final_combined_data.groupby(
-        ['rok', 'klijent', 'mesto', 'adresa', 'sektor', 'verifikovano_dana']
+    combined["rok"] = pd.to_datetime(combined["rok"], format="%d.%m.%Y", errors="coerce")
+    combined["rok"] = combined["rok"].dt.strftime("%d.%m.%Y")
+
+    combined["aktivnost"] = combined["aktivnost"].apply(shorten_activity)
+
+    #  Assign activity numbers per group
+    combined["ActivityNum"] = combined.groupby(
+        ["rok", "klijent", "mesto", "adresa", "sektor", "verifikovano_dana"]
     ).cumcount() + 1
 
-    pivot_data = final_combined_data.pivot(
-        index=['rok', 'klijent', 'mesto', 'adresa', 'sektor', 'verifikovano_dana'],
-        columns='ActivityNum',
-        values='aktivnost'
+    pivot = pd.pivot_table(
+        combined,
+        index=["rok", "klijent", "mesto", "adresa", "sektor", "verifikovano_dana"],
+        columns="ActivityNum",
+        values="aktivnost",
+        aggfunc=lambda x: ", ".join(map(str, x)),
+        fill_value=""
     )
 
-    pivot_data.columns = [f"aktivnost{i}" for i in pivot_data.columns]
-    final_data = pivot_data.reset_index()
+    pivot.columns = [f"aktivnost{i}" for i in pivot.columns]
+    final = pivot.reset_index()
 
-    # Save to Excel
-    folder_path1 = r"PERIOD"
-    sector_part = f"_{sektor}" if sektor and sektor.strip() else "_svi_sektori"
-    client_part = f"_klijent_{klijent_filter}" if klijent_filter and klijent_filter.strip() else ""
-    verif_part = f"_verif_{verifikovano_filter}" if verifikovano_filter else ""
+    # Reorder columns (verifikovano_dana after sektor) 
+    cols = ["rok", "klijent", "mesto", "adresa", "sektor", "verifikovano_dana"] + \
+           [c for c in final.columns if c.startswith("aktivnost")]
+    final = final[cols]
 
-    report_filename = (
-        f'{folder_path1}\\izveštaj za period od '
-        f'{parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}'
-        f'{sector_part}{client_part}{verif_part}.xlsx'
+    # Save to Excel 
+    folder = r"PERIOD"
+    sector_part = f"_{sektor}" if sektor else "_svi_sektori"
+    client_part = f"_klijent_{klijent}" if klijent else ""
+    verif_part = f"_verif_{verifikovano}" if verifikovano else ""
+
+    filename = (
+        f'{folder}\\izveštaj od {parser.parse(od).strftime("%d.%m.%Y")} '
+        f'do {parser.parse(do).strftime("%d.%m.%Y")}{sector_part}{client_part}{verif_part}.xlsx'
     )
 
-    final_data.to_excel(report_filename, index=False)
+    final.to_excel(filename, index=False)
 
-    # Success message
-    sector_message = f"sektor {sektor}" if sektor and sektor.strip() else "svi sektori"
-    success_message = (
-        f"izveštaj za period od {parser.parse(od).strftime('%d.%m.%Y')} "
-        f"do {parser.parse(do).strftime('%d.%m.%Y')} za {sector_message}{client_part}{verif_part}.xlsx je uspešno formiran"
+    # Excel Formatting 
+    wb = load_workbook(filename)
+    ws = wb.active
+
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    thin = Side(border_style="thin", color="000000")
+    for row in ws.iter_rows():
+        for cell in row:
+            cell.border = Border(top=thin, left=thin, right=thin, bottom=thin)
+
+    for col in ws.columns:
+        max_len = 0
+        col_letter = col[0].column_letter
+        for cell in col:
+            if cell.value:
+                max_len = max(max_len, len(str(cell.value)))
+        ws.column_dimensions[col_letter].width = max_len + 2
+
+    wb.save(filename)
+
+    messagebox.showinfo(
+        "OBAVEŠTENJE",
+        f"Izveštaj od {parser.parse(od).strftime('%d.%m.%Y')} do {parser.parse(do).strftime('%d.%m.%Y')} "
+        f"za {('sektor '+sektor) if sektor else 'sve sektore'}{client_part}{verif_part}.xlsx je uspešno formiran."
     )
-    messagebox.showinfo(title="OBAVEŠTENJE", message=success_message)
-
 def fetch_imena():
     global imena
     veza = sq.connect("OSOBLJE.db")
@@ -1732,11 +1718,10 @@ def update_treeview():
     
     for record in records:
         # Check if record is verified (verifikovano_dana is not NULL)
-        # verifikovano_dana should be at index 19 (after rowid which is added at the end)
+        
         is_verified = record[19] is not None and record[19] != ""
         
         if is_verified:
-            # Use verified tag for highlighted appearance
             tree.insert("", "end", iid=count, text='', values=record, tags=('verified',))
         elif count % 2 == 0:
             tree.insert("", "end", iid=count, text='', values=record, tags=('evenrow',))
