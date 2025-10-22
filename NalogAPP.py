@@ -14,12 +14,10 @@ from docx.shared import Pt, Cm
 from docx.enum.section import WD_ORIENTATION
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
-from docx.oxml.ns import qn
+from docx.oxml.ns import qn  # for accessing XML elements in docx
 from docx.oxml import OxmlElement 
 from docx.shared import RGBColor
 from datetime import date
-
-# 0.4 verzija koja radi
 
 
 
@@ -378,38 +376,34 @@ def menu_4():
     exit4_btn.grid(row=1, column=1, padx=5, pady=15)
 # meni za sortiranje aktivnosti po lokacijama klijenta za izabrani period
 def menu_3():
-    global  lvl2_3root, start_date, end_date, sek_entry, aprox_klijent, verifikovano_cb
+    global  lvl2_3root, start_date, end_date, sek_entry, aprox_klijent
     lvl2_3root = ttkb.Toplevel()
     lvl2_3root.title("IZVEŠTAJ ZA PERIOD")
     frame4 = ttkb.LabelFrame(lvl2_3root, bootstyle=SUCCESS)
     frame4.grid(row=0, column=0, padx=3, pady=3, sticky="news")  
     # labels 
     od_label = ttkb.Label(frame4, text="DATUM OD", bootstyle=SUCCESS, width=15)
-    od_label.grid(row=3,column=0, sticky="w", pady=3, padx=3)
+    od_label.grid(row=2,column=0, sticky="w", pady=3, padx=3)
     do_label = ttkb.Label(frame4, text="DATUM DO", bootstyle=SUCCESS, width=15)
-    do_label.grid(row=4, column=0, sticky="w", pady=3, padx=3)
+    do_label.grid(row=3, column=0, sticky="w", pady=3, padx=3)
     sek_label = ttkb.Label(frame4, text="SEKTOR:", bootstyle="success", width=15)
-    sek_label.grid(row=1, column=0, sticky="w", pady=3, padx=3)
+    sek_label.grid(row=0, column=0, sticky="w", pady=3, padx=3)
     aprox_klijent_label = ttkb.Label(frame4, text="KLIJENT", bootstyle="success", width=15)
-    aprox_klijent_label.grid(row=2,column=0, sticky="w", pady=3, padx=3)
-    verifikovano_cb_label = ttkb.Label(frame4, text="VERIFIKOVANO", bootstyle="success", width=15)
-    verifikovano_cb_label.grid(row=0, column=0, sticky="w", pady=3, padx=3)
+    aprox_klijent_label.grid(row=1,column=0, sticky="w", pady=3, padx=3)
     # Entry
     start_date = ttkb.DateEntry(frame4, width=15, bootstyle="success", dateformat="%d.%m.%Y")
-    start_date.grid(row=3, column=1, padx=8, pady=3, sticky="w")
+    start_date.grid(row=2, column=1, padx=8, pady=3, sticky="w")
     end_date = ttkb.DateEntry(frame4, width=15, bootstyle="success", dateformat="%d.%m.%Y")
-    end_date.grid(row=4, column=1, padx=8, pady=3, sticky="w")
+    end_date.grid(row=3, column=1, padx=8, pady=3, sticky="w")
     sek_entry = ttkb.Combobox(frame4, width=15, bootstyle="success", values=["KT", "SPI", "SV"])
-    sek_entry.grid(row=1, column=1, sticky="w", pady=3, padx=8)
+    sek_entry.grid(row=0, column=1, sticky="w", pady=3, padx=8)
     aprox_klijent = ttkb.Entry(frame4, width=19, bootstyle="success")
-    aprox_klijent.grid(row=2, column=1, padx=8, pady=3, sticky="w")
-    verifikovano_cb =ttkb.Combobox(frame4, width=15, bootstyle="success", values=["DA", "NE"])
-    verifikovano_cb.grid(row=0, column=1, padx=8, pady=3, sticky="w")
+    aprox_klijent.grid(row=1, column=1, padx=8, pady=3, sticky="w")
     # buttons
     kreiraj = ttkb.Button(frame4, text="KREIRAJ IZVEŠTAJ", width=15, bootstyle=SUCCESS, command=sta_je_radjeno)    
-    kreiraj.grid(row=5, column=0, pady=15, padx=4)
+    kreiraj.grid(row=4, column=0, pady=15, padx=4)
     izađi = ttkb.Button(frame4, text="IZAĐI", width=15, bootstyle=SUCCESS, command=close_toplevel_tree)
-    izađi.grid(row=5, column=1, pady=15, padx=4)
+    izađi.grid(row=4, column=1, pady=15, padx=4)
 #  meni za mesečni izveštaj
 def menu_2():
     global mesec_combo, lvl2root, search_activity_Entry
@@ -434,8 +428,7 @@ def sta_je_radjeno():
     od = start_date.entry.get()
     do = end_date.entry.get()
     sektor = sek_entry.get()
-    klijent_filter = aprox_klijent.get()
-    verifikovano_filter = verifikovano_cb.get()
+    klijent_filter = aprox_klijent.get()  
 
     # Parse the dates into a format SQLite can understand (YYYY-MM-DD)
     try:
@@ -445,75 +438,73 @@ def sta_je_radjeno():
         print("Invalid date format")
         return
 
+    # Debug output to check date parsing
     print(f"Date Issued: {od}, Deadline: {do}")
-    print(f"Sektor: {sektor}, Klijent filter: {klijent_filter}, Verifikovano: {verifikovano_filter}")
+    print(f"Sektor: {sektor}, Klijent filter: {klijent_filter}")
 
     conn = sq.connect("Evidencija.db")
 
     tables = [f"Evidencija{current_Y-1}", f"Evidencija{current_Y}"]
     all_data = []
 
-    # Prepare verification condition
-    extra_condition = ""
-    if verifikovano_filter == "DA":
-        extra_condition = "AND verifikovano_dana IS NOT NULL"
-    elif verifikovano_filter == "NE":
-        extra_condition = "AND verifikovano_dana IS NULL"
-
     for table_name in tables:
         try:
-            # Build query depending on filters
+            # Define the SQL query with reformatting of rok and client filtering
+            # Check if sektor is empty or not specified
             if sektor and sektor.strip():
+                # Original behavior - filter by specific sector
                 if klijent_filter and klijent_filter.strip():
+                    # Query with client filtering (approximate match using LIKE and wildcards)
                     query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
                     FROM {table_name}
                     WHERE
                         date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
                         AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
                         AND sektor = ?
                         AND klijent LIKE ?
-                        {extra_condition}
                     """
                     params = [od, do, sektor, f"%{klijent_filter}%"]
                 else:
+                    # Original query without client filtering
                     query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
                     FROM {table_name}
                     WHERE
                         date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
                         AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
                         AND sektor = ?
-                        {extra_condition}
                     """
                     params = [od, do, sektor]
             else:
+                # get all sectors
                 if klijent_filter and klijent_filter.strip():
+                    # Query with client filtering for all sectors
                     query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
                     FROM {table_name}
                     WHERE
                         date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
                         AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
                         AND klijent LIKE ?
-                        {extra_condition}
                     """
                     params = [od, do, f"%{klijent_filter}%"]
                 else:
+                    # Query for all sectors without client filtering
                     query = f"""
-                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor, verifikovano_dana
+                    SELECT klijent, mesto, adresa, aktivnost, rok, sektor
                     FROM {table_name}
                     WHERE
                         date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) >= ?
                         AND date(substr(rok, 7, 4) || '-' || substr(rok, 4, 2) || '-' || substr(rok, 1, 2)) <= ?
-                        {extra_condition}
                     """
                     params = [od, do]
 
-            # Execute query
+            # Execute the query with the parameters
             data = pd.read_sql_query(query, conn, params=params)
 
             if not data.empty:
+                # Add a column to identify which table the data came from
                 data['source_table'] = table_name
                 all_data.append(data)
                 print(f"Data found in {table_name}: {len(data)} rows")
@@ -524,6 +515,7 @@ def sta_je_radjeno():
             print(f"Error accessing table {table_name}: {str(e)}")
             continue
 
+    # Combine all data from both tables
     if all_data:
         combined_data = pd.concat(all_data, ignore_index=True)
         print(f"Total combined data: {len(combined_data)} rows")
@@ -532,51 +524,40 @@ def sta_je_radjeno():
         conn.close()
         return
 
-    # Drop source table helper
+    # Remove the source_table column as it's not needed in the final output
     final_combined_data = combined_data.drop('source_table', axis=1)
+
+    # Close the database connection
     conn.close()
 
-    # Ensure date format
+    # Ensure the date format is consistent in the DataFrame
     final_combined_data['rok'] = pd.to_datetime(final_combined_data['rok'], format="%d.%m.%Y", dayfirst=True)
     final_combined_data['rok'] = final_combined_data['rok'].dt.strftime("%d.%m.%Y")
-
-    # Shorten activity names
     final_combined_data['aktivnost'] = final_combined_data['aktivnost'].apply(shorten_activity)
 
-    # Group activities but keep verifikovano_dana
-    final_combined_data['ActivityNum'] = final_combined_data.groupby(
-        ['rok', 'klijent', 'mesto', 'adresa', 'sektor', 'verifikovano_dana']
-    ).cumcount() + 1
+    # Create a pivot table to group activities by 'rok', 'klijent', 'mesto', 'adresa', and 'sektor'
+    final_combined_data['ActivityNum'] = final_combined_data.groupby(['rok', 'klijent', 'mesto', 'adresa', 'sektor']).cumcount() + 1
+    pivot_data = final_combined_data.pivot(index=['rok', 'klijent', 'mesto', 'adresa', 'sektor'], columns='ActivityNum', values='aktivnost')
 
-    pivot_data = final_combined_data.pivot(
-        index=['rok', 'klijent', 'mesto', 'adresa', 'sektor', 'verifikovano_dana'],
-        columns='ActivityNum',
-        values='aktivnost'
-    )
-
+    # Rename the columns to reflect aktivnost1, aktivnost2, ...
     pivot_data.columns = [f"aktivnost{i}" for i in pivot_data.columns]
+
+    # Reset the index to get all columns back
     final_data = pivot_data.reset_index()
 
-    # Save to Excel
+    # Save the data to an Excel file
     folder_path1 = r"PERIOD"
+
+    # Create filename with appropriate sector and client filter info
     sector_part = f"_{sektor}" if sektor and sektor.strip() else "_svi_sektori"
     client_part = f"_klijent_{klijent_filter}" if klijent_filter and klijent_filter.strip() else ""
-    verif_part = f"_verif_{verifikovano_filter}" if verifikovano_filter else ""
-
-    report_filename = (
-        f'{folder_path1}\\izveštaj za period od '
-        f'{parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}'
-        f'{sector_part}{client_part}{verif_part}.xlsx'
-    )
+    report_filename = f'{folder_path1}\\izveštaj za period od {parser.parse(od).strftime("%d.%m.%Y")} do {parser.parse(do).strftime("%d.%m.%Y")}{sector_part}{client_part}.xlsx'
 
     final_data.to_excel(report_filename, index=False)
 
-    # Success message
+    # Show success message
     sector_message = f"sektor {sektor}" if sektor and sektor.strip() else "svi sektori"
-    success_message = (
-        f"izveštaj za period od {parser.parse(od).strftime('%d.%m.%Y')} "
-        f"do {parser.parse(do).strftime('%d.%m.%Y')} za {sector_message}{client_part}{verif_part}.xlsx je uspešno formiran"
-    )
+    success_message = f"izveštaj za period od {parser.parse(od).strftime('%d.%m.%Y')} do {parser.parse(do).strftime('%d.%m.%Y')} za {sector_message}{client_part}.xlsx je uspešno formiran"
     messagebox.showinfo(title="OBAVEŠTENJE", message=success_message)
 
 def fetch_imena():
@@ -1405,6 +1386,7 @@ def fill_firma_on_focus_out(event):
     if pun_naziv_var.get():
         firma_var.set(pun_naziv_var.get())
 
+
 def verifikuj():
     """Update the selected record with verification date when toggle is switched"""
     selected = tree.focus()
@@ -1449,6 +1431,7 @@ def verifikuj():
     
     finally:
         conn.close()
+
 
 # all frames
 basic_frame =ttkb.LabelFrame(root, text="OSNOVNI PODACI", bootstyle="success.TLabelframe")
